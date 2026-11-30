@@ -853,11 +853,15 @@ function Orders() {
 
 /* ================= ADMIN DASHBOARD ================= */
 
+
 function Admin() {
   const [products, setProducts] = useState([]);
   const [orders, setOrders] = useState([]);
   const [editingId, setEditingId] = useState(null);
   const [message, setMessage] = useState("");
+  const [selectedFile, setSelectedFile] = useState(null);
+  const [imagePreview, setImagePreview] = useState("");
+  const [uploading, setUploading] = useState(false);
 
   const emptyForm = {
     name: "",
@@ -889,13 +893,58 @@ function Admin() {
     loadData();
   }, []);
 
+  const handleImageChange = (e) => {
+    const file = e.target.files[0];
+
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      setMessage("Please select a valid image.");
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      setMessage("Image size must be less than 5 MB.");
+      return;
+    }
+
+    setSelectedFile(file);
+    setMessage("");
+
+    const reader = new FileReader();
+    reader.onloadend = () => setImagePreview(reader.result);
+    reader.readAsDataURL(file);
+  };
+
+  const resetForm = () => {
+    setForm(emptyForm);
+    setEditingId(null);
+    setSelectedFile(null);
+    setImagePreview("");
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setMessage("");
 
     try {
+      setUploading(true);
+
+      let imageUrl = form.image;
+
+      // Upload selected image to Cloudinary
+      if (selectedFile) {
+        const imageData = new FormData();
+        imageData.append("image", selectedFile);
+
+        const uploadRes = await api.post("/upload", imageData);
+
+        imageUrl = uploadRes.data.image;
+      }
+
       const payload = {
         ...form,
+        image: imageUrl,
         price: Number(form.price),
         stock: Number(form.stock),
       };
@@ -908,18 +957,20 @@ function Admin() {
         setMessage("Product added successfully!");
       }
 
-      setForm(emptyForm);
-      setEditingId(null);
+      resetForm();
       loadData();
     } catch (error) {
       setMessage(
         error.response?.data?.message || "Unable to save product."
       );
+    } finally {
+      setUploading(false);
     }
   };
 
   const editProduct = (product) => {
     setEditingId(product._id);
+
     setForm({
       name: product.name || "",
       description: product.description || "",
@@ -928,6 +979,9 @@ function Admin() {
       image: product.image || "",
       stock: product.stock || "",
     });
+
+    setSelectedFile(null);
+    setImagePreview(product.image || "");
 
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -1027,13 +1081,29 @@ function Admin() {
             }
           />
 
+          <label>Product Image</label>
+
           <input
-            placeholder="Image URL"
-            value={form.image}
-            onChange={(e) =>
-              setForm({ ...form, image: e.target.value })
-            }
+            type="file"
+            accept="image/*"
+            onChange={handleImageChange}
           />
+
+          {imagePreview && (
+            <div style={{ margin: "12px 0" }}>
+              <p>Image Preview:</p>
+              <img
+                src={imagePreview}
+                alt="Product preview"
+                style={{
+                  width: "180px",
+                  height: "150px",
+                  objectFit: "cover",
+                  borderRadius: "12px",
+                }}
+              />
+            </div>
+          )}
 
           <textarea
             placeholder="Product Description"
@@ -1044,18 +1114,20 @@ function Admin() {
             }
           />
 
-          <button className="primary-btn">
-            {editingId ? "Update Product" : "Add Product"}
+          <button className="primary-btn" disabled={uploading}>
+            {uploading
+              ? "Uploading & Saving..."
+              : editingId
+                ? "Update Product"
+                : "Add Product"}
           </button>
 
           {editingId && (
             <button
               type="button"
               className="secondary-btn"
-              onClick={() => {
-                setEditingId(null);
-                setForm(emptyForm);
-              }}
+              onClick={resetForm}
+              disabled={uploading}
             >
               Cancel Edit
             </button>
@@ -1089,9 +1161,7 @@ function Admin() {
                     <button onClick={() => editProduct(product)}>
                       Edit
                     </button>
-                    <button
-                      onClick={() => deleteProduct(product._id)}
-                    >
+                    <button onClick={() => deleteProduct(product._id)}>
                       Delete
                     </button>
                   </td>
@@ -1145,6 +1215,7 @@ function Admin() {
     </main>
   );
 }
+
 
 /* ================= PROTECTED ADMIN ROUTE ================= */
 
