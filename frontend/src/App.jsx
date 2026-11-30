@@ -1,95 +1,107 @@
 
 import { useEffect, useState } from "react";
 import {
-  Link, NavLink, Route, Routes, useNavigate, useParams
+  Link,
+  NavLink,
+  Route,
+  Routes,
+  useNavigate,
+  useParams,
 } from "react-router-dom";
 import {
-  ShoppingBag, ShoppingCart, Search, LogOut, User, Package,
-  ShieldCheck, Menu, X, Heart, ArrowRight, Star, Truck,
-  RefreshCw, Headphones, Sparkles, SlidersHorizontal
+  ShoppingBag,
+  ShoppingCart,
+  Search,
+  LogOut,
+  User,
+  Package,
+  ShieldCheck,
+  Menu,
+  X,
+  Heart,
+  ArrowRight,
+  Truck,
+  RefreshCw,
+  Headphones,
+  Sparkles,
+  Trash2,
+  Plus,
+  Minus,
 } from "lucide-react";
-import { useShop } from "./store";
+
 import api from "./api";
-
-const money = n => `₹${Number(n || 0).toLocaleString("en-IN")}`;
-
-const fallback =
-  "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=800";
-
-const categoryImages = [
-  {
-    name: "Electronics",
-    image: "https://images.unsplash.com/photo-1498049794561-7780e7231661?w=500"
-  },
-  {
-    name: "Fashion",
-    image: "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=500"
-  },
-  {
-    name: "Home",
-    image: "https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?w=500"
-  },
-  {
-    name: "Accessories",
-    image: "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=500"
-  }
-];
+import { ShopContext } from "./store";
+import { useContext } from "react";
 
 /* ================= HEADER ================= */
 
 function Header() {
-  const { user, logout, cart } = useShop();
-  const [open, setOpen] = useState(false);
+  const { user, cart, logout } = useContext(ShopContext);
+  const [menuOpen, setMenuOpen] = useState(false);
 
-  const closeMenu = () => setOpen(false);
+  const cartCount = cart.reduce(
+    (total, item) => total + item.quantity,
+    0
+  );
 
   return (
-    <header className="header">
-      <div className="nav wrap">
-        <Link to="/" className="brand" onClick={closeMenu}>
-          <span className="brand-icon"><ShoppingBag size={21} /></span>
-          ShopEase<span className="dot">.</span>
+    <header className="navbar">
+      <div className="nav-container">
+        <Link to="/" className="logo">
+          <ShoppingBag size={25} />
+          <span>ShopEase</span>
         </Link>
 
-        <button className="mobile-menu" onClick={() => setOpen(!open)}>
-          {open ? <X /> : <Menu />}
+        <button
+          className="mobile-menu"
+          onClick={() => setMenuOpen(!menuOpen)}
+        >
+          {menuOpen ? <X /> : <Menu />}
         </button>
 
-        <nav className={open ? "navlinks show" : "navlinks"}>
-          <NavLink to="/" onClick={closeMenu}>Home</NavLink>
-          <a href="/#categories" onClick={closeMenu}>Categories</a>
-          <a href="/#products" onClick={closeMenu}>Products</a>
+        <nav className={menuOpen ? "nav-links active" : "nav-links"}>
+          <NavLink to="/" onClick={() => setMenuOpen(false)}>
+            Home
+          </NavLink>
 
-          <NavLink to="/cart" onClick={closeMenu}>
-            <ShoppingCart size={17} /> Cart
-            <b className="count">
-              {cart.reduce((n, x) => n + x.quantity, 0)}
-            </b>
+          <NavLink to="/products" onClick={() => setMenuOpen(false)}>
+            Products
+          </NavLink>
+
+          <NavLink to="/cart" onClick={() => setMenuOpen(false)}>
+            <ShoppingCart size={17} /> Cart ({cartCount})
           </NavLink>
 
           {user && (
-            <NavLink to="/orders" onClick={closeMenu}>
-              <Package size={17} /> My Orders
+            <NavLink to="/orders" onClick={() => setMenuOpen(false)}>
+              My Orders
             </NavLink>
           )}
 
-          {user?.role === "admin" && (
-            <NavLink to="/admin" onClick={closeMenu}>
-              <ShieldCheck size={17} /> Admin
+          {String(user?.role || "").toLowerCase() === "admin" && (
+            <NavLink to="/admin">
+              Admin
             </NavLink>
           )}
 
           {user ? (
-            <button className="nav-action" onClick={() => {
-              logout();
-              closeMenu();
-            }}>
-              <LogOut size={16} /> Logout
+            <button
+              className="nav-auth"
+              onClick={() => {
+                logout();
+                setMenuOpen(false);
+              }}
+            >
+              <LogOut size={17} /> Logout
             </button>
           ) : (
-            <NavLink className="login-link" to="/login" onClick={closeMenu}>
-              <User size={16} /> Login
-            </NavLink>
+            <Link
+              to="/login"
+              className="nav-auth"
+              onClick={() => setMenuOpen(false)}
+            >
+              <User size={17} /> Login
+            </Link>
           )}
         </nav>
       </div>
@@ -99,63 +111,63 @@ function Header() {
 
 /* ================= PRODUCT CARD ================= */
 
-function ProductCard({ p, wishlist, toggleWishlist }) {
-  const { addToCart } = useShop();
-  const liked = wishlist.includes(p._id);
+function ProductCard({ product }) {
+  const { addToCart } = useContext(ShopContext);
+  const [liked, setLiked] = useState(false);
 
   return (
     <article className="product-card">
-      <Link to={`/product/${p._id}`} className="product-image">
-        <img
-          src={p.image || fallback}
-          alt={p.name}
-          onError={e => {
-            e.currentTarget.src = fallback;
-          }}
-        />
-        <span className="category-tag">{p.category || "General"}</span>
-      </Link>
-
-      <button
-        type="button"
-        onClick={() => toggleWishlist(p._id)}
-        aria-label="Toggle wishlist"
-        style={{
-          position: "absolute",
-          marginTop: "-220px",
-          right: "12px",
-          width: "36px",
-          height: "36px",
-          border: "0",
-          borderRadius: "50%",
-          background: "white",
-          color: liked ? "#e34d65" : "#53635a",
-          display: "grid",
-          placeItems: "center",
-          cursor: "pointer",
-          zIndex: 2
-        }}
-      >
-        <Heart size={18} fill={liked ? "#e34d65" : "none"} />
-      </button>
-
-      <div className="product-info">
-        <Link to={`/product/${p._id}`} className="product-name">
-          {p.name}
+      <div style={{ position: "relative" }}>
+        <Link to={`/products/${product._id}`} className="product-image">
+          <img
+            src={
+              product.image ||
+              "https://placehold.co/500x400?text=ShopEase"
+            }
+            alt={product.name}
+          />
+          <span className="product-category">{product.category}</span>
         </Link>
 
-        <p className="muted small">
-          {p.stock > 0 ? `${p.stock} in stock` : "Out of stock"}
+        <button
+          type="button"
+          onClick={() => setLiked(!liked)}
+          aria-label="Add to wishlist"
+          style={{
+            position: "absolute",
+            top: "12px",
+            right: "12px",
+            border: "none",
+            borderRadius: "50%",
+            width: "38px",
+            height: "38px",
+            background: "white",
+            color: liked ? "#e84c68" : "#555",
+            cursor: "pointer",
+            display: "grid",
+            placeItems: "center",
+          }}
+        >
+          <Heart size={19} fill={liked ? "#e84c68" : "none"} />
+        </button>
+      </div>
+
+      <div className="product-info">
+        <h3>{product.name}</h3>
+
+        <p>
+          {product.description?.slice(0, 75) || "Explore this product"}
+          {product.description?.length > 75 ? "..." : ""}
         </p>
 
         <div className="product-bottom">
-          <strong>{money(p.price)}</strong>
+          <strong>₹{product.price}</strong>
+
           <button
-            disabled={!p.stock}
-            className="add-btn"
-            onClick={() => addToCart(p)}
+            className="add-cart-btn"
+            onClick={() => addToCart(product)}
           >
-            Add to cart
+            <ShoppingCart size={16} /> Add
           </button>
         </div>
       </div>
@@ -166,432 +178,442 @@ function ProductCard({ p, wishlist, toggleWishlist }) {
 /* ================= HOME PAGE ================= */
 
 function Home() {
-  const { products, fetchProducts, loading } = useShop();
-
+  const { products, loading, fetchProducts } = useContext(ShopContext);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All");
-  const [sort, setSort] = useState("latest");
-  const [wishlist, setWishlist] = useState([]);
+  const [sort, setSort] = useState("default");
 
   useEffect(() => {
     fetchProducts();
   }, []);
 
   const categories = [
-    "All",
-    ...new Set(products.map(p => p.category).filter(Boolean))
+    { name: "Electronics", emoji: "💻" },
+    { name: "Fashion", emoji: "👗" },
+    { name: "Home", emoji: "🏠" },
+    { name: "Accessories", emoji: "⌚" },
   ];
 
-  const toggleWishlist = id => {
-    setWishlist(old =>
-      old.includes(id)
-        ? old.filter(item => item !== id)
-        : [...old, id]
-    );
-  };
+  let filteredProducts = products.filter((product) => {
+    const matchesSearch = product.name
+      ?.toLowerCase()
+      .includes(search.toLowerCase());
 
-  const runSearch = e => {
-    e.preventDefault();
-    fetchProducts({ search, category });
-  };
+    const matchesCategory =
+      category === "All" || product.category === category;
 
-  const chooseCategory = value => {
-    setCategory(value);
-    fetchProducts({ search, category: value });
-    document.getElementById("products")?.scrollIntoView({
-      behavior: "smooth"
-    });
-  };
-
-  const sortedProducts = [...products].sort((a, b) => {
-    if (sort === "low") return a.price - b.price;
-    if (sort === "high") return b.price - a.price;
-    if (sort === "name") return a.name.localeCompare(b.name);
-    return 0;
+    return matchesSearch && matchesCategory;
   });
+
+  if (sort === "low") {
+    filteredProducts.sort((a, b) => a.price - b.price);
+  } else if (sort === "high") {
+    filteredProducts.sort((a, b) => b.price - a.price);
+  }
 
   return (
     <>
-      {/* HERO */}
       <section className="hero">
-        <div className="wrap hero-inner">
-          <div className="hero-copy">
-            <span className="eyebrow">
-              <Sparkles size={14} style={{ verticalAlign: "middle" }} />
-              {" "}YOUR EVERYDAY MARKETPLACE
-            </span>
+        <div className="hero-content">
+          <span className="hero-tag">
+            <Sparkles size={16} /> Welcome to ShopEase
+          </span>
 
-            <h1>
-              Find what you love.
-              <br />
-              <em>Love what you find.</em>
-            </h1>
+          <h1>
+            Discover Your
+            <br />
+            <span>Perfect Style.</span>
+          </h1>
 
-            <p>
-              Discover amazing products, explore new collections and enjoy
-              a simple shopping experience — all in one place.
-            </p>
+          <p>
+            Shop your favourite products at amazing prices.
+            A smarter and easier shopping experience starts here.
+          </p>
 
-            <a className="primary-btn" href="#products">
-              Explore products <ArrowRight size={18} />
-            </a>
+          <Link to="/products" className="primary-btn">
+            Explore Products <ArrowRight size={18} />
+          </Link>
 
-            <div style={{
-              display: "flex",
-              gap: "22px",
-              flexWrap: "wrap",
-              marginTop: "30px",
-              color: "#587365",
-              fontSize: "13px",
-              fontWeight: 600
-            }}>
-              <span><Truck size={16} /> Easy delivery</span>
-              <span><ShieldCheck size={16} /> Secure shopping</span>
-            </div>
-          </div>
-
-          <div className="hero-art">
-            <div className="hero-circle"></div>
-            <img
-              src="https://images.unsplash.com/photo-1607082349566-187342175e2f?w=900"
-              alt="ShopEase shopping collection"
-            />
-          </div>
-        </div>
-      </section>
-
-      {/* TRUST STRIP */}
-      <section className="wrap" style={{
-        display: "grid",
-        gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))",
-        gap: "16px",
-        paddingTop: "25px"
-      }}>
-        {[
-          [Truck, "Easy Delivery", "Convenient shopping"],
-          [ShieldCheck, "Secure Shopping", "Safe account access"],
-          [RefreshCw, "Easy Ordering", "Simple order process"],
-          [Headphones, "Customer Support", "We're here to help"]
-        ].map(([Icon, title, sub]) => (
-          <div key={title} style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "12px",
-            padding: "17px",
-            background: "#fff",
-            border: "1px solid #e8eee9",
-            borderRadius: "12px"
-          }}>
-            <span style={{
-              background: "#e8f5ef",
-              color: "#087f5b",
-              width: "42px",
-              height: "42px",
-              borderRadius: "11px",
-              display: "grid",
-              placeItems: "center",
-              flexShrink: 0
-            }}>
-              <Icon size={20} />
-            </span>
-            <span>
-              <b style={{ display: "block", fontSize: "13px" }}>{title}</b>
-              <small style={{ color: "#89918e" }}>{sub}</small>
-            </span>
-          </div>
-        ))}
-      </section>
-
-      {/* CATEGORIES */}
-      <section className="wrap section" id="categories">
-        <div className="section-head">
-          <div>
-            <span className="eyebrow">FIND YOUR FAVOURITES</span>
-            <h2>Shop by category</h2>
+          <div className="hero-note">
+            <span><Truck size={17} /> Easy Shopping</span>
+            <span><RefreshCw size={17} /> Quality Products</span>
           </div>
         </div>
 
-        <div style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))",
-          gap: "18px"
-        }}>
-          {categoryImages.map(item => (
+        <div className="hero-image">
+          <img
+            src="https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=900"
+            alt="ShopEase shopping collection"
+          />
+        </div>
+      </section>
+
+      <section className="trust-strip">
+        <div><Truck /> Easy Delivery</div>
+        <div><ShieldCheck /> Secure Shopping</div>
+        <div><Headphones /> Customer Support</div>
+        <div><RefreshCw /> Easy Returns</div>
+      </section>
+
+      <section className="categories-section" id="categories">
+        <div className="section-heading">
+          <span>EXPLORE COLLECTIONS</span>
+          <h2>Shop by Category</h2>
+          <p>Find exactly what you are looking for.</p>
+        </div>
+
+        <div className="category-grid">
+          {categories.map((item) => (
             <button
+              className="category-card"
               key={item.name}
-              onClick={() => chooseCategory(item.name)}
-              style={{
-                border: "0",
-                padding: 0,
-                background: "#fff",
-                borderRadius: "15px",
-                overflow: "hidden",
-                textAlign: "left",
-                cursor: "pointer",
-                boxShadow: "0 5px 20px rgba(20,48,34,.06)"
+              onClick={() => {
+                setCategory(item.name);
+                document
+                  .getElementById("products-section")
+                  ?.scrollIntoView({ behavior: "smooth" });
               }}
             >
-              <img
-                src={item.image}
-                alt={item.name}
-                style={{
-                  width: "100%",
-                  height: "145px",
-                  objectFit: "cover",
-                  display: "block"
-                }}
-              />
-              <span style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                padding: "15px",
-                fontWeight: 700
-              }}>
-                {item.name}
-                <ArrowRight size={17} color="#087f5b" />
-              </span>
+              <span>{item.emoji}</span>
+              <h3>{item.name}</h3>
+              <ArrowRight size={18} />
             </button>
           ))}
         </div>
       </section>
 
-      {/* PRODUCTS */}
-      <main className="wrap section" id="products">
-        <div className="section-head">
-          <div>
-            <span className="eyebrow">CURATED FOR YOU</span>
-            <h2>Popular products</h2>
-            <p className="muted small">
-              Explore products picked for your everyday needs.
-            </p>
-          </div>
-          <span className="muted">{products.length} products</span>
+      <section className="products-section" id="products-section">
+        <div className="section-heading">
+          <span>OUR COLLECTION</span>
+          <h2>Featured Products</h2>
+          <p>Discover products selected for you.</p>
         </div>
 
-        <div className="filters">
-          <form onSubmit={runSearch} className="searchbox">
-            <Search size={18} />
+        <div className="product-toolbar">
+          <div className="search-box">
+            <Search size={19} />
             <input
-              value={search}
-              onChange={e => setSearch(e.target.value)}
+              type="text"
               placeholder="Search products..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
             />
-            <button type="submit">Search</button>
-          </form>
+          </div>
 
           <select
             value={category}
-            onChange={e => {
-              setCategory(e.target.value);
-              fetchProducts({ search, category: e.target.value });
-            }}
+            onChange={(e) => setCategory(e.target.value)}
           >
-            {categories.map(c => (
-              <option key={c} value={c}>{c}</option>
+            <option value="All">All Categories</option>
+            {categories.map((item) => (
+              <option key={item.name} value={item.name}>
+                {item.name}
+              </option>
             ))}
           </select>
 
-          <select value={sort} onChange={e => setSort(e.target.value)}>
-            <option value="latest">Sort: Default</option>
+          <select
+            value={sort}
+            onChange={(e) => setSort(e.target.value)}
+          >
+            <option value="default">Sort By</option>
             <option value="low">Price: Low to High</option>
             <option value="high">Price: High to Low</option>
-            <option value="name">Name: A to Z</option>
           </select>
         </div>
 
         {loading ? (
-          <p className="notice">Loading products...</p>
-        ) : sortedProducts.length ? (
+          <p className="loading-text">Loading products...</p>
+        ) : filteredProducts.length > 0 ? (
           <div className="product-grid">
-            {sortedProducts.map(p => (
-              <ProductCard
-                key={p._id}
-                p={p}
-                wishlist={wishlist}
-                toggleWishlist={toggleWishlist}
-              />
+            {filteredProducts.slice(0, 8).map((product) => (
+              <ProductCard key={product._id} product={product} />
             ))}
           </div>
         ) : (
-          <div className="empty">
-            <ShoppingBag size={38} />
+          <div className="empty-state">
+            <Package size={40} />
             <h3>No products found</h3>
-            <p>Add products from the admin dashboard to display them here.</p>
-            <Link to="/admin" className="primary-btn">
-              Go to Admin
-            </Link>
+            <p>Try another search or category.</p>
           </div>
         )}
 
-        {wishlist.length > 0 && (
-          <p className="muted small" style={{ marginTop: "20px" }}>
-            <Heart size={14} fill="#e34d65" color="#e34d65"
-              style={{ verticalAlign: "middle" }} />
-            {" "}{wishlist.length} products added to your wishlist
-          </p>
-        )}
-      </main>
-
-      {/* BOTTOM BANNER */}
-      <section style={{
-        background: "#eaf4ed",
-        padding: "45px 0",
-        marginBottom: "20px"
-      }}>
-        <div className="wrap" style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          gap: "20px",
-          flexWrap: "wrap"
-        }}>
-          <div>
-            <span className="eyebrow">SHOP SMARTER WITH SHOPEASE</span>
-            <h2 style={{
-              fontFamily: "Manrope",
-              fontSize: "27px",
-              margin: "10px 0"
-            }}>
-              Your next favourite find is waiting.
-            </h2>
-            <p className="muted">Browse the collection and find something you love.</p>
-          </div>
-          <a className="primary-btn" href="#products">
-            Start shopping <ArrowRight size={17} />
-          </a>
+        <div className="view-all">
+          <Link to="/products" className="secondary-btn">
+            View All Products <ArrowRight size={17} />
+          </Link>
         </div>
+      </section>
+
+      <section className="bottom-banner">
+        <div>
+          <span>SHOP SMART. LIVE BETTER.</span>
+          <h2>Your next favourite product is waiting.</h2>
+          <p>Explore our collection and enjoy shopping with ShopEase.</p>
+        </div>
+        <Link to="/products" className="primary-btn">
+          Start Shopping <ArrowRight size={18} />
+        </Link>
       </section>
     </>
   );
 }
 
-/* ================= PRODUCT DETAIL ================= */
+/* ================= ALL PRODUCTS ================= */
 
-function ProductDetail({ id }) {
-  const [p, setP] = useState(null);
-  const { addToCart } = useShop();
+function Products() {
+  const { products, loading, fetchProducts } = useContext(ShopContext);
+  const [search, setSearch] = useState("");
 
   useEffect(() => {
-    api.get(`/products/${id}`)
-      .then(r => setP(r.data.product))
-      .catch(() => setP(false));
-  }, [id]);
+    fetchProducts();
+  }, []);
 
-  if (p === null) return <div className="wrap section">Loading...</div>;
-  if (!p) return <div className="wrap section">Product not found.</div>;
+  const filtered = products.filter((product) =>
+    product.name?.toLowerCase().includes(search.toLowerCase())
+  );
 
   return (
-    <main className="wrap section detail">
-      <img src={p.image || fallback} alt={p.name} />
-      <div>
-        <span className="eyebrow">{p.category}</span>
-        <h1>{p.name}</h1>
-        <h2>{money(p.price)}</h2>
-        <p>{p.description}</p>
-        <p className="muted">{p.stock} available</p>
+    <main className="page-container">
+      <div className="section-heading">
+        <span>SHOP WITH US</span>
+        <h2>All Products</h2>
+        <p>Explore our complete collection.</p>
+      </div>
+
+      <div className="search-box">
+        <Search size={19} />
+        <input
+          placeholder="Search products..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+      </div>
+
+      {loading ? (
+        <p>Loading products...</p>
+      ) : filtered.length ? (
+        <div className="product-grid">
+          {filtered.map((product) => (
+            <ProductCard key={product._id} product={product} />
+          ))}
+        </div>
+      ) : (
+        <div className="empty-state">
+          <Package size={40} />
+          <h3>No products available</h3>
+        </div>
+      )}
+    </main>
+  );
+}
+
+/* ================= PRODUCT DETAIL ================= */
+
+function ProductDetail() {
+  const { id } = useParams();
+  const { addToCart } = useContext(ShopContext);
+  const [product, setProduct] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const getProduct = async () => {
+      try {
+        const { data } = await api.get(`/products/${id}`);
+        setProduct(data.product || data);
+      } catch (error) {
+        console.error(error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    getProduct();
+  }, [id]);
+
+  if (loading) return <p className="loading-text">Loading product...</p>;
+  if (!product) return <h2 className="page-container">Product not found.</h2>;
+
+  return (
+    <main className="page-container detail-page">
+      <div className="detail-image">
+        <img
+          src={product.image || "https://placehold.co/600x500"}
+          alt={product.name}
+        />
+      </div>
+
+      <div className="detail-info">
+        <span>{product.category}</span>
+        <h1>{product.name}</h1>
+        <h2>₹{product.price}</h2>
+        <p>{product.description}</p>
+        <p>Available Stock: {product.stock ?? "Available"}</p>
+
         <button
           className="primary-btn"
-          disabled={!p.stock}
-          onClick={() => addToCart(p)}
+          onClick={() => addToCart(product)}
         >
-          <ShoppingCart size={18} /> Add to cart
+          <ShoppingCart size={18} /> Add to Cart
         </button>
       </div>
     </main>
   );
 }
 
-/* ================= LOGIN / REGISTER ================= */
+/* ================= LOGIN ================= */
 
 function Login() {
-  const [mode, setMode] = useState("login");
-  const [form, setForm] = useState({ name: "", email: "", password: "" });
+  const navigate = useNavigate();
+  const { saveSession } = useContext(ShopContext);
+
+  const [form, setForm] = useState({
+    email: "",
+    password: "",
+  });
+
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(false);
 
-  const { saveSession } = useShop();
-  const nav = useNavigate();
-
-  const submit = async e => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
-    setBusy(true);
+    setLoading(true);
 
     try {
-      const { data } = await api.post(`/auth/${mode}`, form);
+      const { data } = await api.post("/auth/login", form);
+      console.log("ADMIN LOGIN DATA:", data);
+      console.log("USER ROLE:", data.user?.role);
       saveSession(data);
-      nav(data.user.role === "admin" ? "/admin" : "/");
+      console.log("Logged in user:", data.user);
+      navigate("/");
     } catch (err) {
-      setError(err.response?.data?.message || "Something went wrong");
+      setError(err.response?.data?.message || "Login failed.");
     } finally {
-      setBusy(false);
+      setLoading(false);
     }
   };
 
   return (
-    <main className="auth-wrap">
-      <form className="auth-card" onSubmit={submit}>
-        <span className="eyebrow">WELCOME TO SHOPEASE</span>
-        <h1>{mode === "login" ? "Welcome back" : "Create account"}</h1>
-        <p className="muted">
-          {mode === "login"
-            ? "Login to continue shopping."
-            : "Join us and start exploring."}
-        </p>
+    <main className="auth-page">
+      <form className="auth-card" onSubmit={handleSubmit}>
+        <div className="auth-icon"><User size={28} /></div>
+        <h2>Welcome Back!</h2>
+        <p>Login to continue shopping.</p>
 
-        {mode === "register" && (
-          <label>
-            Full name
-            <input
-              required
-              value={form.name}
-              onChange={e => setForm({ ...form, name: e.target.value })}
-            />
-          </label>
-        )}
+        {error && <p className="error-message">{error}</p>}
 
-        <label>
-          Email address
-          <input
-            type="email"
-            required
-            value={form.email}
-            onChange={e => setForm({ ...form, email: e.target.value })}
-          />
-        </label>
+        <label>Email Address</label>
+        <input
+          type="email"
+          required
+          placeholder="Enter your email"
+          value={form.email}
+          onChange={(e) =>
+            setForm({ ...form, email: e.target.value })
+          }
+        />
 
-        <label>
-          Password
-          <input
-            type="password"
-            minLength="6"
-            required
-            value={form.password}
-            onChange={e => setForm({ ...form, password: e.target.value })}
-          />
-        </label>
+        <label>Password</label>
+        <input
+          type="password"
+          required
+          placeholder="Enter your password"
+          value={form.password}
+          onChange={(e) =>
+            setForm({ ...form, password: e.target.value })
+          }
+        />
 
-        {error && <p className="error">{error}</p>}
-
-        <button className="primary-btn full" disabled={busy}>
-          {busy
-            ? "Please wait..."
-            : mode === "login" ? "Login" : "Create account"}
+        <button className="primary-btn full-btn" disabled={loading}>
+          {loading ? "Please wait..." : "Login"}
         </button>
 
-        <p className="switch">
-          {mode === "login" ? "New to ShopEase?" : "Already have an account?"}
-          {" "}
-          <button
-            type="button"
-            onClick={() => {
-              setMode(mode === "login" ? "register" : "login");
-              setError("");
-            }}
-          >
-            {mode === "login" ? "Create account" : "Login"}
-          </button>
+        <p className="auth-switch">
+          Don't have an account? <Link to="/register">Register</Link>
+        </p>
+      </form>
+    </main>
+  );
+}
+
+/* ================= REGISTER ================= */
+
+function Register() {
+  const navigate = useNavigate();
+
+  const [form, setForm] = useState({
+    name: "",
+    email: "",
+    password: "",
+  });
+
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError("");
+    setLoading(true);
+
+    try {
+      await api.post("/auth/register", form);
+      navigate("/login");
+    } catch (err) {
+      setError(err.response?.data?.message || "Registration failed.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <main className="auth-page">
+      <form className="auth-card" onSubmit={handleSubmit}>
+        <div className="auth-icon"><ShoppingBag size={28} /></div>
+        <h2>Create Account</h2>
+        <p>Join ShopEase and start shopping.</p>
+
+        {error && <p className="error-message">{error}</p>}
+
+        <label>Full Name</label>
+        <input
+          required
+          placeholder="Enter your name"
+          value={form.name}
+          onChange={(e) =>
+            setForm({ ...form, name: e.target.value })
+          }
+        />
+
+        <label>Email Address</label>
+        <input
+          type="email"
+          required
+          placeholder="Enter your email"
+          value={form.email}
+          onChange={(e) =>
+            setForm({ ...form, email: e.target.value })
+          }
+        />
+
+        <label>Password</label>
+        <input
+          type="password"
+          required
+          minLength={6}
+          placeholder="Create a password"
+          value={form.password}
+          onChange={(e) =>
+            setForm({ ...form, password: e.target.value })
+          }
+        />
+
+        <button className="primary-btn full-btn" disabled={loading}>
+          {loading ? "Creating account..." : "Register"}
+        </button>
+
+        <p className="auth-switch">
+          Already have an account? <Link to="/login">Login</Link>
         </p>
       </form>
     </main>
@@ -601,75 +623,96 @@ function Login() {
 /* ================= CART ================= */
 
 function Cart() {
-  const { cart, changeQty, removeFromCart, cartTotal } = useShop();
-  const nav = useNavigate();
+  const { cart, changeQty, removeFromCart, cartTotal } =
+    useContext(ShopContext);
+
+  const navigate = useNavigate();
+
+  if (!cart.length) {
+    return (
+      <main className="empty-state page-container">
+        <ShoppingCart size={45} />
+        <h2>Your cart is empty</h2>
+        <p>Looks like you haven't added anything yet.</p>
+        <Link to="/products" className="primary-btn">
+          Continue Shopping
+        </Link>
+      </main>
+    );
+  }
 
   return (
-    <main className="wrap section">
-      <div className="section-head">
-        <div>
-          <span className="eyebrow">YOUR BAG</span>
-          <h2>Shopping cart</h2>
-        </div>
+    <main className="page-container">
+      <div className="section-heading">
+        <span>YOUR SHOPPING BAG</span>
+        <h2>Shopping Cart</h2>
       </div>
 
-      {!cart.length ? (
-        <div className="empty">
-          <ShoppingCart size={38} />
-          <h3>Your cart is empty</h3>
-          <Link className="primary-btn" to="/">Explore products</Link>
-        </div>
-      ) : (
-        <div className="cart-layout">
-          <div className="cart-list">
-            {cart.map(p => (
-              <div className="cart-item" key={p._id}>
-                <img src={p.image || fallback} alt={p.name} />
+      <div className="cart-layout">
+        <div className="cart-items">
+          {cart.map((item) => {
+            const product = item.product || item;
+            const id = product._id;
 
-                <div className="cart-desc">
-                  <b>{p.name}</b>
-                  <span className="muted">{money(p.price)}</span>
+            return (
+              <div className="cart-item" key={id}>
+                <img
+                  src={product.image || "https://placehold.co/120"}
+                  alt={product.name}
+                />
 
-                  <div className="qty">
-                    <button onClick={() => changeQty(p._id, p.quantity - 1)}>
-                      −
+                <div className="cart-item-info">
+                  <h3>{product.name}</h3>
+                  <strong>₹{product.price}</strong>
+
+                  <div className="quantity-control">
+                    <button onClick={() => changeQty(id, -1)}>
+                      <Minus size={15} />
                     </button>
-                    <span>{p.quantity}</span>
-                    <button onClick={() => changeQty(p._id, p.quantity + 1)}>
-                      +
-                    </button>
-                    <button
-                      className="remove"
-                      onClick={() => removeFromCart(p._id)}
-                    >
-                      Remove
+
+                    <span>{item.quantity}</span>
+
+                    <button onClick={() => changeQty(id, 1)}>
+                      <Plus size={15} />
                     </button>
                   </div>
                 </div>
 
-                <strong>{money(p.price * p.quantity)}</strong>
+                <button
+                  className="remove-btn"
+                  onClick={() => removeFromCart(id)}
+                  aria-label="Remove product"
+                >
+                  <Trash2 size={19} />
+                </button>
               </div>
-            ))}
+            );
+          })}
+        </div>
+
+        <div className="cart-summary">
+          <h3>Order Summary</h3>
+          <div className="summary-line">
+            <span>Subtotal</span>
+            <strong>₹{cartTotal}</strong>
+          </div>
+          <div className="summary-line">
+            <span>Delivery</span>
+            <strong>Free</strong>
+          </div>
+          <div className="summary-total">
+            <span>Total</span>
+            <strong>₹{cartTotal}</strong>
           </div>
 
-          <aside className="summary">
-            <h3>Order summary</h3>
-            <div><span>Subtotal</span><b>{money(cartTotal)}</b></div>
-            <div><span>Shipping</span><b>Free</b></div>
-            <hr />
-            <div className="total">
-              <span>Total</span>
-              <strong>{money(cartTotal)}</strong>
-            </div>
-            <button
-              className="primary-btn full"
-              onClick={() => nav("/checkout")}
-            >
-              Proceed to checkout
-            </button>
-          </aside>
+          <button
+            className="primary-btn full-btn"
+            onClick={() => navigate("/checkout")}
+          >
+            Proceed to Checkout
+          </button>
         </div>
-      )}
+      </div>
     </main>
   );
 }
@@ -677,77 +720,72 @@ function Cart() {
 /* ================= CHECKOUT ================= */
 
 function Checkout() {
-  const { cart, cartTotal, setCart, user } = useShop();
-  const [address, setAddress] = useState("");
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const nav = useNavigate();
+  const navigate = useNavigate();
+  const { cart, cartTotal } = useContext(ShopContext);
 
-  const place = async e => {
+  const [address, setAddress] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  const handleOrder = async (e) => {
     e.preventDefault();
 
-    if (!user) {
-      nav("/login");
+    if (!cart.length) {
+      setError("Your cart is empty.");
       return;
     }
 
-    setBusy(true);
+    setLoading(true);
     setError("");
 
     try {
-      const { data } = await api.post("/orders", {
-        items: cart.map(p => ({
-          productId: p._id,
-          quantity: p.quantity
+      await api.post("/orders", {
+        items: cart.map((item) => ({
+          productId: (item.product || item)._id,
+          quantity: item.quantity,
         })),
-        shippingAddress: address
+        shippingAddress: address,
+        paymentMethod: "COD",
       });
 
-      setCart([]);
-      nav("/orders", { state: { message: data.message } });
+      navigate("/orders");
     } catch (err) {
-      setError(err.response?.data?.message || "Could not place order");
+      setError(err.response?.data?.message || "Order could not be placed.");
     } finally {
-      setBusy(false);
+      setLoading(false);
     }
   };
 
-  if (!cart.length) {
-    return (
-      <main className="wrap section empty">
-        <h3>Your cart is empty</h3>
-        <Link to="/">Continue shopping</Link>
-      </main>
-    );
-  }
-
   return (
-    <main className="auth-wrap">
-      <form className="auth-card" onSubmit={place}>
-        <span className="eyebrow">ALMOST THERE</span>
-        <h1>Checkout</h1>
-        <p className="muted">Payment method: Cash on Delivery</p>
+    <main className="auth-page">
+      <form className="auth-card" onSubmit={handleOrder}>
+        <div className="auth-icon"><Package size={28} /></div>
+        <h2>Checkout</h2>
+        <p>Complete your delivery details.</p>
 
-        <label>
-          Shipping address
-          <textarea
-            required
-            rows="4"
-            value={address}
-            onChange={e => setAddress(e.target.value)}
-            placeholder="House no., street, city, state, PIN code"
-          />
-        </label>
+        {error && <p className="error-message">{error}</p>}
 
-        <div className="total checkout-total">
-          <span>Order total</span>
-          <strong>{money(cartTotal)}</strong>
+        <label>Delivery Address</label>
+        <textarea
+          required
+          rows="4"
+          placeholder="Enter your complete address"
+          value={address}
+          onChange={(e) => setAddress(e.target.value)}
+        />
+
+        <div className="summary-total">
+          <span>Total Amount</span>
+          <strong>₹{cartTotal}</strong>
         </div>
 
-        {error && <p className="error">{error}</p>}
+        <p>Payment Method: Cash on Delivery</p>
 
-        <button className="primary-btn full" disabled={busy}>
-          {busy ? "Placing order..." : "Place order"}
+        <button
+          className="primary-btn full-btn"
+          disabled={loading || !cart.length}
+        >
+          {loading ? "Placing Order..." : "Place Order"}
         </button>
       </form>
     </main>
@@ -758,41 +796,56 @@ function Checkout() {
 
 function Orders() {
   const [orders, setOrders] = useState([]);
-  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    api.get("/orders/my-orders")
-      .then(r => setOrders(r.data.orders))
-      .catch(e => setError(e.response?.data?.message || "Please login"));
+    const getOrders = async () => {
+      try {
+        const { data } = await api.get("/orders/my-orders");
+        setOrders(data.orders || data);
+      } catch (error) {
+        console.error(error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    getOrders();
   }, []);
 
   return (
-    <main className="wrap section">
-      <span className="eyebrow">ACCOUNT</span>
-      <h2>My orders</h2>
+    <main className="page-container">
+      <div className="section-heading">
+        <span>YOUR ACCOUNT</span>
+        <h2>My Orders</h2>
+      </div>
 
-      {error && <p className="error">{error}</p>}
+      {loading ? (
+        <p>Loading orders...</p>
+      ) : orders.length ? (
+        <div className="orders-list">
+          {orders.map((order) => (
+            <div className="order-card" key={order._id}>
+              <div>
+                <h3>Order #{order._id.slice(-8)}</h3>
+                <p>
+                  Date: {new Date(order.createdAt).toLocaleDateString()}
+                </p>
+                <p>Status: <strong>{order.status}</strong></p>
+              </div>
 
-      {orders.length === 0 && !error ? (
-        <div className="empty">No orders yet.</div>
-      ) : (
-        orders.map(o => (
-          <div className="order-card" key={o._id}>
-            <div>
-              <b>Order #{o._id.slice(-7).toUpperCase()}</b>
-              <p className="muted small">
-                {new Date(o.createdAt).toLocaleString()}
-              </p>
+              <strong>₹{order.totalAmount}</strong>
             </div>
-
-            <span className="status">{o.status}</span>
-            <strong>{money(o.total)}</strong>
-
-            <p className="muted small">
-              {o.items.map(i => `${i.name} × ${i.quantity}`).join(", ")}
-            </p>
-          </div>
-        ))
+          ))}
+        </div>
+      ) : (
+        <div className="empty-state">
+          <Package size={40} />
+          <h3>No orders yet</h3>
+          <Link to="/products" className="primary-btn">
+            Start Shopping
+          </Link>
+        </div>
       )}
     </main>
   );
@@ -803,261 +856,323 @@ function Orders() {
 function Admin() {
   const [products, setProducts] = useState([]);
   const [orders, setOrders] = useState([]);
+  const [editingId, setEditingId] = useState(null);
+  const [message, setMessage] = useState("");
 
-  const [form, setForm] = useState({
+  const emptyForm = {
     name: "",
     description: "",
     price: "",
-    category: "General",
+    category: "Electronics",
     image: "",
-    stock: 10
-  });
+    stock: "",
+  };
 
-  const [editing, setEditing] = useState(null);
-  const [msg, setMsg] = useState("");
+  const [form, setForm] = useState(emptyForm);
 
-  const load = async () => {
-    const [p, o] = await Promise.all([
-      api.get("/products"),
-      api.get("/orders")
-    ]);
+  const loadData = async () => {
+    try {
+      const [productRes, orderRes] = await Promise.all([
+        api.get("/products"),
+        api.get("/orders"),
+      ]);
 
-    setProducts(p.data.products);
-    setOrders(o.data.orders);
+      setProducts(productRes.data.products || productRes.data);
+      setOrders(orderRes.data.orders || orderRes.data);
+    } catch (error) {
+      console.error(error);
+      setMessage("Unable to load admin data.");
+    }
   };
 
   useEffect(() => {
-    load().catch(e =>
-      setMsg(e.response?.data?.message || "Admin access required")
-    );
+    loadData();
   }, []);
 
-  const resetForm = () => {
-    setForm({
-      name: "",
-      description: "",
-      price: "",
-      category: "General",
-      image: "",
-      stock: 10
-    });
-    setEditing(null);
-  };
-
-  const submit = async e => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    setMsg("");
+    setMessage("");
 
     try {
-      if (editing) {
-        await api.put(`/products/${editing}`, form);
+      const payload = {
+        ...form,
+        price: Number(form.price),
+        stock: Number(form.stock),
+      };
+
+      if (editingId) {
+        await api.put(`/products/${editingId}`, payload);
+        setMessage("Product updated successfully!");
       } else {
-        await api.post("/products", form);
+        await api.post("/products", payload);
+        setMessage("Product added successfully!");
       }
 
-      resetForm();
-      setMsg("Product saved successfully");
-      await load();
-    } catch (e) {
-      setMsg(e.response?.data?.message || "Unable to save product");
+      setForm(emptyForm);
+      setEditingId(null);
+      loadData();
+    } catch (error) {
+      setMessage(
+        error.response?.data?.message || "Unable to save product."
+      );
     }
   };
 
-  const edit = p => {
-    setEditing(p._id);
+  const editProduct = (product) => {
+    setEditingId(product._id);
     setForm({
-      name: p.name,
-      description: p.description,
-      price: p.price,
-      category: p.category,
-      image: p.image,
-      stock: p.stock
+      name: product.name || "",
+      description: product.description || "",
+      price: product.price || "",
+      category: product.category || "Electronics",
+      image: product.image || "",
+      stock: product.stock || "",
     });
-    window.scrollTo(0, 0);
+
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const del = async id => {
-    if (!window.confirm("Delete this product?")) return;
+  const deleteProduct = async (id) => {
+    if (!window.confirm("Are you sure you want to delete this product?")) {
+      return;
+    }
 
     try {
       await api.delete(`/products/${id}`);
-      setMsg("Product deleted");
-      await load();
-    } catch (e) {
-      setMsg(e.response?.data?.message || "Delete failed");
+      setMessage("Product deleted successfully!");
+      loadData();
+    } catch (error) {
+      setMessage("Unable to delete product.");
     }
   };
 
-  const status = async (id, value) => {
+  const updateStatus = async (id, status) => {
     try {
-      await api.patch(`/orders/${id}/status`, { status: value });
-      await load();
-    } catch (e) {
-      setMsg(e.response?.data?.message || "Status update failed");
+      await api.patch(`/orders/${id}/status`, { status });
+      setMessage("Order status updated!");
+      loadData();
+    } catch (error) {
+      setMessage("Unable to update order status.");
     }
   };
 
   return (
-    <main className="wrap section admin">
-      <span className="eyebrow">CONTROL CENTER</span>
-      <h1>Admin dashboard</h1>
+    <main className="page-container admin-page">
+      <div className="section-heading">
+        <span>MANAGE YOUR STORE</span>
+        <h2>Admin Dashboard</h2>
+        <p>Manage products and customer orders.</p>
+      </div>
 
-      {msg && <p className="notice">{msg}</p>}
+      {message && <p className="success-message">{message}</p>}
 
-      <div className="stats">
-        <div><span>Total Products</span><b>{products.length}</b></div>
-        <div><span>Total Orders</span><b>{orders.length}</b></div>
-        <div>
-          <span>Revenue (all orders)</span>
-          <b>{money(orders.reduce((s, o) => s + o.total, 0))}</b>
+      <div className="admin-stats">
+        <div className="admin-stat">
+          <Package size={25} />
+          <h3>{products.length}</h3>
+          <p>Total Products</p>
+        </div>
+
+        <div className="admin-stat">
+          <ShoppingBag size={25} />
+          <h3>{orders.length}</h3>
+          <p>Total Orders</p>
         </div>
       </div>
 
-      <div className="admin-grid">
-        <form className="panel" onSubmit={submit}>
-          <h3>{editing ? "Update product" : "Add a product"}</h3>
+      <section className="admin-section">
+        <h2>{editingId ? "Update Product" : "Add New Product"}</h2>
 
-          <label>
-            Product name
-            <input
-              required
-              value={form.name}
-              onChange={e => setForm({ ...form, name: e.target.value })}
-            />
-          </label>
+        <form className="admin-form" onSubmit={handleSubmit}>
+          <input
+            placeholder="Product Name"
+            required
+            value={form.name}
+            onChange={(e) =>
+              setForm({ ...form, name: e.target.value })
+            }
+          />
 
-          <label>
-            Description
-            <textarea
-              value={form.description}
-              onChange={e => setForm({ ...form, description: e.target.value })}
-            />
-          </label>
+          <input
+            type="number"
+            placeholder="Price"
+            required
+            min="0"
+            value={form.price}
+            onChange={(e) =>
+              setForm({ ...form, price: e.target.value })
+            }
+          />
 
-          <div className="two">
-            <label>
-              Price (₹)
-              <input
-                required
-                type="number"
-                min="0"
-                value={form.price}
-                onChange={e => setForm({ ...form, price: e.target.value })}
-              />
-            </label>
+          <select
+            value={form.category}
+            onChange={(e) =>
+              setForm({ ...form, category: e.target.value })
+            }
+          >
+            <option>Electronics</option>
+            <option>Fashion</option>
+            <option>Home</option>
+            <option>Accessories</option>
+          </select>
 
-            <label>
-              Stock
-              <input
-                type="number"
-                min="0"
-                value={form.stock}
-                onChange={e => setForm({ ...form, stock: e.target.value })}
-              />
-            </label>
-          </div>
+          <input
+            type="number"
+            placeholder="Stock"
+            required
+            min="0"
+            value={form.stock}
+            onChange={(e) =>
+              setForm({ ...form, stock: e.target.value })
+            }
+          />
 
-          <label>
-            Category
-            <input
-              value={form.category}
-              onChange={e => setForm({ ...form, category: e.target.value })}
-            />
-          </label>
+          <input
+            placeholder="Image URL"
+            value={form.image}
+            onChange={(e) =>
+              setForm({ ...form, image: e.target.value })
+            }
+          />
 
-          <label>
-            Image URL
-            <input
-              value={form.image}
-              onChange={e => setForm({ ...form, image: e.target.value })}
-              placeholder="https://..."
-            />
-          </label>
+          <textarea
+            placeholder="Product Description"
+            rows="3"
+            value={form.description}
+            onChange={(e) =>
+              setForm({ ...form, description: e.target.value })
+            }
+          />
 
-          <button className="primary-btn full">
-            {editing ? "Save changes" : "Add product"}
+          <button className="primary-btn">
+            {editingId ? "Update Product" : "Add Product"}
           </button>
 
-          {editing && (
+          {editingId && (
             <button
               type="button"
-              className="secondary-btn full"
-              onClick={resetForm}
+              className="secondary-btn"
+              onClick={() => {
+                setEditingId(null);
+                setForm(emptyForm);
+              }}
             >
-              Cancel edit
+              Cancel Edit
             </button>
           )}
         </form>
+      </section>
 
-        <section className="panel">
-          <h3>Manage products</h3>
+      <section className="admin-section">
+        <h2>Manage Products</h2>
 
-          {products.map(p => (
-            <div className="manage-row" key={p._id}>
-              <img src={p.image || fallback} alt={p.name} />
+        <div className="admin-table-wrap">
+          <table className="admin-table">
+            <thead>
+              <tr>
+                <th>Product</th>
+                <th>Price</th>
+                <th>Category</th>
+                <th>Stock</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
 
-              <div>
-                <b>{p.name}</b>
-                <p className="muted small">
-                  {money(p.price)} · Stock {p.stock}
-                </p>
-              </div>
+            <tbody>
+              {products.map((product) => (
+                <tr key={product._id}>
+                  <td>{product.name}</td>
+                  <td>₹{product.price}</td>
+                  <td>{product.category}</td>
+                  <td>{product.stock}</td>
+                  <td>
+                    <button onClick={() => editProduct(product)}>
+                      Edit
+                    </button>
+                    <button
+                      onClick={() => deleteProduct(product._id)}
+                    >
+                      Delete
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
 
-              <button onClick={() => edit(p)}>Edit</button>
-              <button className="danger" onClick={() => del(p._id)}>
-                Delete
-              </button>
-            </div>
-          ))}
-        </section>
-      </div>
+      <section className="admin-section">
+        <h2>Manage Orders</h2>
 
-      <section className="panel orders-panel">
-        <h3>Manage orders</h3>
+        <div className="admin-table-wrap">
+          <table className="admin-table">
+            <thead>
+              <tr>
+                <th>Order ID</th>
+                <th>Amount</th>
+                <th>Status</th>
+                <th>Update Status</th>
+              </tr>
+            </thead>
 
-        {orders.length === 0 ? (
-          <p className="muted">No orders yet.</p>
-        ) : (
-          orders.map(o => (
-            <div className="manage-row order-manage" key={o._id}>
-              <div>
-                <b>{o.user?.name || "Customer"}</b>
-                <p className="muted small">
-                  {o._id.slice(-8)} · {money(o.total)}
-                </p>
-              </div>
-
-              <select
-                value={o.status}
-                onChange={e => status(o._id, e.target.value)}
-              >
-                {["Pending", "Processing", "Shipped", "Delivered", "Cancelled"].map(s => (
-                  <option key={s} value={s}>{s}</option>
-                ))}
-              </select>
-            </div>
-          ))
-        )}
+            <tbody>
+              {orders.map((order) => (
+                <tr key={order._id}>
+                  <td>#{order._id.slice(-8)}</td>
+                  <td>₹{order.totalAmount}</td>
+                  <td>{order.status}</td>
+                  <td>
+                    <select
+                      value={order.status}
+                      onChange={(e) =>
+                        updateStatus(order._id, e.target.value)
+                      }
+                    >
+                      <option value="Pending">Pending</option>
+                      <option value="Processing">Processing</option>
+                      <option value="Shipped">Shipped</option>
+                      <option value="Delivered">Delivered</option>
+                      <option value="Cancelled">Cancelled</option>
+                    </select>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </section>
     </main>
   );
 }
 
-/* ================= ROUTES ================= */
+/* ================= PROTECTED ADMIN ROUTE ================= */
 
-function ProductRoute() {
-  const { id } = useParams();
-  return <ProductDetail id={id} />;
+function AdminRoute() {
+  const { user } = useContext(ShopContext);
+
+  if (!user) return <Login />;
+
+  if (String(user.role || "").toLowerCase() !== "admin") {
+    return <h2 className="page-container">Access denied. Admin only.</h2>;
+  }
+
+  return <Admin />;
 }
+
+/* ================= NOT FOUND ================= */
 
 function NotFound() {
   return (
-    <main className="wrap section empty">
-      <h2>Page not found</h2>
-      <Link to="/">Go home</Link>
+    <main className="empty-state page-container">
+      <h1>404</h1>
+      <h2>Page Not Found</h2>
+      <Link to="/" className="primary-btn">Go Home</Link>
     </main>
   );
 }
+
+/* ================= MAIN APP ================= */
 
 export default function App() {
   return (
@@ -1066,23 +1181,23 @@ export default function App() {
 
       <Routes>
         <Route path="/" element={<Home />} />
+        <Route path="/products" element={<Products />} />
+        <Route path="/products/:id" element={<ProductDetail />} />
         <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Register />} />
         <Route path="/cart" element={<Cart />} />
         <Route path="/checkout" element={<Checkout />} />
         <Route path="/orders" element={<Orders />} />
-        <Route path="/admin" element={<Admin />} />
-        <Route path="/product/:id" element={<ProductRoute />} />
+        <Route path="/admin" element={<AdminRoute />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
 
-      <footer>
-        <div className="wrap footer-inner">
-          <Link to="/" className="brand">
-            ShopEase<span className="dot">.</span>
-          </Link>
-          <p>Shopping made simple. © {new Date().getFullYear()} ShopEase.</p>
-          <span>Built with MERN Stack</span>
-        </div>
+      <footer className="footer">
+        <Link to="/" className="logo">
+          <ShoppingBag size={22} /> ShopEase
+        </Link>
+        <p>Making online shopping simple and enjoyable.</p>
+        <span>© {new Date().getFullYear()} ShopEase. All rights reserved.</span>
       </footer>
     </>
   );
