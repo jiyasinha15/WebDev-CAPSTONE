@@ -32,6 +32,8 @@ import {
 import api from "./api";
 import { ShopContext } from "./store";
 import { useContext } from "react";
+import { WishlistProvider, useWishlist } from "./WishlistContext";
+import OrderTracker from "./OrderTracker";
 
 /* ================= HEADER ================= */
 
@@ -67,6 +69,12 @@ function Header() {
           <NavLink to="/products" onClick={() => setMenuOpen(false)}>
             Products
           </NavLink>
+
+          {user && (
+            <NavLink to="/wishlist" onClick={() => setMenuOpen(false)}>
+              <Heart size={17} /> Wishlist
+            </NavLink>
+          )}
 
           <NavLink to="/cart" onClick={() => setMenuOpen(false)}>
             <ShoppingCart size={17} /> Cart ({cartCount})
@@ -111,19 +119,36 @@ function Header() {
 
 /* ================= PRODUCT CARD ================= */
 
+
 function ProductCard({ product }) {
   const { addToCart } = useContext(ShopContext);
-  const [liked, setLiked] = useState(false);
+  const { wishlistProducts, toggleWishlist } = useWishlist();
+  const navigate = useNavigate();
+
+  const liked = wishlistProducts.some(
+    (item) => item._id === product._id
+  );
+
+  const handleWishlist = async () => {
+    try {
+      if (!user) {
+        navigate("/login");
+        return;
+      }
+      await toggleWishlist(product._id);
+    } catch (error) {
+      alert(error.response?.data?.message || "Wishlist update failed");
+    }
+  };
+
+  const { user } = useContext(ShopContext);
 
   return (
     <article className="product-card">
       <div style={{ position: "relative" }}>
         <Link to={`/products/${product._id}`} className="product-image">
           <img
-            src={
-              product.image ||
-              "https://placehold.co/500x400?text=ShopEase"
-            }
+            src={product.image || "https://placehold.co/500x400?text=ShopEase"}
             alt={product.name}
           />
           <span className="product-category">{product.category}</span>
@@ -131,8 +156,8 @@ function ProductCard({ product }) {
 
         <button
           type="button"
-          onClick={() => setLiked(!liked)}
-          aria-label="Add to wishlist"
+          onClick={handleWishlist}
+          aria-label={liked ? "Remove from wishlist" : "Add to wishlist"}
           style={{
             position: "absolute",
             top: "12px",
@@ -154,19 +179,11 @@ function ProductCard({ product }) {
 
       <div className="product-info">
         <h3>{product.name}</h3>
-
-        <p>
-          {product.description?.slice(0, 75) || "Explore this product"}
-          {product.description?.length > 75 ? "..." : ""}
-        </p>
+        <p>{product.description?.slice(0, 75) || "Explore this product"}</p>
 
         <div className="product-bottom">
           <strong>₹{product.price}</strong>
-
-          <button
-            className="add-cart-btn"
-            onClick={() => addToCart(product)}
-          >
+          <button className="add-cart-btn" onClick={() => addToCart(product)}>
             <ShoppingCart size={16} /> Add
           </button>
         </div>
@@ -174,6 +191,7 @@ function ProductCard({ product }) {
     </article>
   );
 }
+
 
 /* ================= HOME PAGE ================= */
 
@@ -832,9 +850,10 @@ function Orders() {
                   Date: {new Date(order.createdAt).toLocaleDateString()}
                 </p>
                 <p>Status: <strong>{order.status}</strong></p>
+                <OrderTracker status={order.status} />
               </div>
 
-              <strong>₹{order.totalAmount}</strong>
+              <strong>₹{order.total}</strong>
             </div>
           ))}
         </div>
@@ -850,6 +869,45 @@ function Orders() {
     </main>
   );
 }
+
+
+/* ================= Wishlist ================= */
+
+
+function Wishlist() {
+  const { wishlistProducts, wishlistLoading } = useWishlist();
+
+  return (
+    <main className="page-container">
+      <div className="section-heading">
+        <span>YOUR FAVOURITES</span>
+        <h2>My Wishlist ❤️</h2>
+        <p>Your saved products in one place.</p>
+      </div>
+
+      {wishlistLoading ? (
+        <p>Loading wishlist...</p>
+      ) : wishlistProducts.length ? (
+        <div className="product-grid">
+          {wishlistProducts.map((product) => (
+            <ProductCard key={product._id} product={product} />
+          ))}
+        </div>
+      ) : (
+        <div className="empty-state">
+          <Heart size={42} />
+          <h3>Your wishlist is empty</h3>
+          <p>Save your favourite products to see them here.</p>
+          <Link to="/products" className="primary-btn">
+            Explore Products
+          </Link>
+        </div>
+      )}
+    </main>
+  );
+}
+
+
 
 /* ================= ADMIN DASHBOARD ================= */
 
@@ -937,7 +995,13 @@ function Admin() {
         const imageData = new FormData();
         imageData.append("image", selectedFile);
 
-        const uploadRes = await api.post("/upload", imageData);
+        const uploadRes = await api.post("/upload", imageData, {
+          headers: {
+            "Content-Type": "multipart/form-data",
+          },
+        });
+
+        imageUrl = uploadRes.data.image;
 
         imageUrl = uploadRes.data.image;
       }
@@ -1190,7 +1254,7 @@ function Admin() {
               {orders.map((order) => (
                 <tr key={order._id}>
                   <td>#{order._id.slice(-8)}</td>
-                  <td>₹{order.totalAmount}</td>
+                  <td>₹{order.total}</td>
                   <td>{order.status}</td>
                   <td>
                     <select
@@ -1247,29 +1311,32 @@ function NotFound() {
 
 export default function App() {
   return (
-    <>
-      <Header />
+    <WishlistProvider>
+      <>
+        <Header />
 
-      <Routes>
-        <Route path="/" element={<Home />} />
-        <Route path="/products" element={<Products />} />
-        <Route path="/products/:id" element={<ProductDetail />} />
-        <Route path="/login" element={<Login />} />
-        <Route path="/register" element={<Register />} />
-        <Route path="/cart" element={<Cart />} />
-        <Route path="/checkout" element={<Checkout />} />
-        <Route path="/orders" element={<Orders />} />
-        <Route path="/admin" element={<AdminRoute />} />
-        <Route path="*" element={<NotFound />} />
-      </Routes>
+        <Routes>
+          <Route path="/" element={<Home />} />
+          <Route path="/products" element={<Products />} />
+          <Route path="/products/:id" element={<ProductDetail />} />
+          <Route path="/login" element={<Login />} />
+          <Route path="/register" element={<Register />} />
+          <Route path="/cart" element={<Cart />} />
+          <Route path="/checkout" element={<Checkout />} />
+          <Route path="/orders" element={<Orders />} />
+          <Route path="/wishlist" element={<Wishlist />} />
+          <Route path="/admin" element={<AdminRoute />} />
+          <Route path="*" element={<NotFound />} />
+        </Routes>
 
-      <footer className="footer">
-        <Link to="/" className="logo">
-          <ShoppingBag size={22} /> ShopEase
-        </Link>
-        <p>Making online shopping simple and enjoyable.</p>
-        <span>© {new Date().getFullYear()} ShopEase. All rights reserved.</span>
-      </footer>
-    </>
+        <footer className="footer">
+          <Link to="/" className="logo">
+            <ShoppingBag size={22} /> ShopEase
+          </Link>
+          <p>Making online shopping simple and enjoyable.</p>
+          <span>© {new Date().getFullYear()} ShopEase. All rights reserved.</span>
+        </footer>
+      </>
+    </WishlistProvider>
   );
 }

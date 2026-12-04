@@ -41,7 +41,11 @@ router.post("/", protect, adminOnly, upload.single("image"), async (req, res) =>
       image: result.secure_url,
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error("Cloudinary Upload Error:", error);
+    res.status(500).json({
+      success: false,
+      message: error.message,
+    });
   }
 });
 
